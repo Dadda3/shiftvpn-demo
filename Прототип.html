@@ -1,0 +1,2471 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ShiftVPN: Прототип интерфейса (Tauri)</title>
+<style>
+  :root {
+    --bg: #F4F3EF;
+    --window: #FAF9F6;
+    --sidebar: #F2F1EC;
+    --card: #FFFFFF;
+    --raised: #ECEAE4;
+    --hairline: rgba(24, 24, 27, 0.08);
+    --hairline-strong: rgba(24, 24, 27, 0.14);
+    --text: #18181B;
+    --text-2: #52525B;
+    --muted: #71717A;
+    --accent: #1D4ED8;
+    --accent-hover: #1E40AF;
+    --accent-soft: rgba(29, 78, 216, 0.08);
+    --ok: #15803D;
+    --warn: #B45309;
+    --grid-line: rgba(24, 24, 27, 0.07);
+    --btn-bg: #1D4ED8;
+    --btn-fg: #FFFFFF;
+    --btn-hover: #1E40AF;
+    --btn-shadow: none;
+    --phone-bezel: #18181B;
+    --shadow-window: 0 12px 32px rgba(24, 24, 27, 0.07), 0 1px 2px rgba(24, 24, 27, 0.04);
+    --shadow-card: 0 1px 2px rgba(24, 24, 27, 0.03);
+    --font-sans: "Segoe UI", -apple-system, BlinkMacSystemFont, Inter, sans-serif;
+    --font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  body.dark {
+    --bg: #0F0F10;
+    --window: #141415;
+    --sidebar: #0F0F10;
+    --card: #19191B;
+    --raised: #232325;
+    --hairline: rgba(237, 237, 237, 0.08);
+    --hairline-strong: rgba(237, 237, 237, 0.14);
+    --text: #EDEDED;
+    --text-2: #A1A1A6;
+    --muted: #85858B;
+    --accent: #60A5FA;
+    --accent-hover: #93C5FD;
+    --accent-soft: rgba(96, 165, 250, 0.12);
+    --ok: #4CC38A;
+    --warn: #F59E0B;
+    --grid-line: rgba(237, 237, 237, 0.07);
+    --btn-bg: #EDEDED;
+    --btn-fg: #141415;
+    --btn-hover: #FFFFFF;
+    --btn-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    --phone-bezel: #27272A;
+    --shadow-window: 0 16px 40px rgba(0, 0, 0, 0.45);
+    --shadow-card: none;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 20px 24px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+    transition: background-color 180ms var(--ease), color 180ms var(--ease);
+  }
+
+  body.embed {
+    padding: 24px;
+    gap: 0;
+  }
+
+  body.embed .view-bar {
+    display: none;
+  }
+
+  body.swiss .app-window {
+    border-radius: 0;
+    box-shadow: none;
+    border-color: #D4D4D2;
+  }
+
+  .mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Top desktop/mobile view bar */
+  .view-bar {
+    width: 1200px;
+    max-width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .view-hint {
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .view-hint .kbd-light {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background-color: var(--card);
+    border: 1px solid var(--hairline-strong);
+    color: var(--text-2);
+  }
+
+  /* Desktop window */
+  .app-window {
+    width: 1200px;
+    height: 720px;
+    max-width: 100%;
+    background-color: var(--window);
+    border: 1px solid var(--hairline-strong);
+    border-radius: 16px;
+    box-shadow: var(--shadow-window);
+    display: grid;
+    grid-template-columns: 248px 1fr;
+    overflow: hidden;
+    position: relative;
+    transition: background-color 180ms var(--ease), border-color 180ms var(--ease);
+  }
+
+  body.is-android .app-window {
+    display: none;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    background-color: var(--sidebar);
+    border-right: 1px solid var(--hairline);
+    padding: 20px 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: background-color 180ms var(--ease), border-color 180ms var(--ease);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 8px 20px 8px;
+  }
+
+  .brand-mark {
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+
+  .brand-name {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.1;
+    color: var(--text);
+  }
+
+  .brand-sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+    line-height: 1.2;
+  }
+
+  .nav-label {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--muted);
+    padding: 8px 12px;
+  }
+
+  .nav {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .nav-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-2);
+    text-align: left;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 8px;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transition: background-color 150ms var(--ease), color 150ms var(--ease);
+  }
+
+  .nav-btn svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    color: var(--muted);
+    transition: color 150ms var(--ease);
+  }
+
+  .nav-btn:hover {
+    background-color: var(--raised);
+    color: var(--text);
+  }
+
+  .nav-btn.active {
+    background-color: var(--card);
+    color: var(--text);
+    box-shadow: inset 0 0 0 1px var(--hairline), var(--shadow-card);
+  }
+
+  .nav-btn.active svg {
+    color: var(--accent);
+  }
+
+  .nav-btn:focus-visible,
+  .btn-primary:focus-visible,
+  .btn-secondary:focus-visible,
+  .switch:focus-visible,
+  .seg-btn:focus-visible,
+  .m-nav-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .side-status {
+    background-color: var(--card);
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    box-shadow: var(--shadow-card);
+  }
+
+  .side-status-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    line-height: 1.3;
+  }
+
+  .side-status-row span:first-child { color: var(--muted); }
+  .side-status-row span:last-child { color: var(--text); font-weight: 500; text-align: right; }
+
+  /* Main */
+  .main {
+    padding: 24px 32px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .page {
+    display: none;
+    flex-direction: column;
+    gap: 16px;
+    height: 100%;
+  }
+
+  .page.active { display: flex; }
+
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    min-height: 52px;
+  }
+
+  .page-title {
+    font-size: 28px;
+    font-weight: 500;
+    line-height: 1.15;
+    letter-spacing: -0.015em;
+    color: var(--text);
+  }
+
+  .page-sub {
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  .status-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-2);
+    padding: 6px 10px;
+    border-radius: 8px;
+    background-color: var(--card);
+    border: 1px solid var(--hairline);
+    white-space: nowrap;
+    margin-top: 2px;
+    transition: border-color 150ms var(--ease), color 150ms var(--ease);
+  }
+
+  .status-inline.is-warn {
+    border-color: var(--warn);
+    color: var(--warn);
+  }
+
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .status-dot.ok { background-color: var(--ok); }
+  .status-dot.warn { background-color: var(--warn); }
+  .status-dot.muted { background-color: var(--muted); }
+  .status-dot.accent { background-color: var(--accent); }
+
+  .card {
+    background-color: var(--card);
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: var(--shadow-card);
+    transition: background-color 180ms var(--ease), border-color 180ms var(--ease);
+  }
+
+  /* Screen 1 */
+  .hero-grid {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 16px;
+  }
+
+  .hero-action {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .route-sig {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-2);
+  }
+
+  .node-title {
+    font-size: 24px;
+    font-weight: 500;
+    line-height: 1.2;
+    margin-top: 6px;
+    color: var(--text);
+  }
+
+  .node-meta {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  /* Step-by-step rotation strip */
+  .step-strip {
+    display: none;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    padding: 8px;
+    border-radius: 8px;
+    background-color: var(--sidebar);
+    border: 1px solid var(--hairline);
+  }
+
+  .step-strip.visible {
+    display: grid;
+  }
+
+  .step-item {
+    font-size: 11px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+    border-radius: 6px;
+    transition: background-color 150ms var(--ease), color 150ms var(--ease);
+  }
+
+  .step-item.active {
+    background-color: var(--card);
+    color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--hairline);
+  }
+
+  .step-item.done {
+    color: var(--ok);
+  }
+
+  .btn-primary {
+    border: none;
+    background-color: var(--btn-bg);
+    color: var(--btn-fg);
+    box-shadow: var(--btn-shadow);
+    height: 44px;
+    padding: 0 16px;
+    border-radius: 8px;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    transition: background-color 150ms var(--ease), transform 120ms var(--ease), opacity 150ms var(--ease);
+  }
+
+  .btn-primary:hover:not(:disabled) { background-color: var(--btn-hover); }
+  .btn-primary:active:not(:disabled) { transform: scale(0.98); }
+  .btn-primary:disabled { opacity: 0.7; cursor: default; }
+
+  .btn-compact {
+    height: 36px;
+    padding: 0 16px;
+    font-size: 13px;
+  }
+
+  .kbd {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 1;
+    padding: 4px 6px;
+    border-radius: 4px;
+    background-color: rgba(255, 255, 255, 0.16);
+    color: inherit;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+  }
+
+  body.dark .btn-primary .kbd {
+    background-color: rgba(20, 20, 21, 0.08);
+    border-color: rgba(20, 20, 21, 0.18);
+  }
+
+  .btn-secondary {
+    border: 1px solid var(--hairline-strong);
+    background-color: var(--card);
+    color: var(--text);
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 6px;
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background-color 150ms var(--ease), border-color 150ms var(--ease), transform 120ms var(--ease);
+  }
+
+  .btn-secondary:hover { background-color: var(--raised); }
+  .btn-secondary:active { transform: scale(0.98); }
+
+  .btn-secondary .kbd {
+    background-color: var(--sidebar);
+    border-color: var(--hairline-strong);
+    color: var(--muted);
+    padding: 2px 5px;
+  }
+
+  .btn-autopilot.active {
+    background-color: var(--btn-bg);
+    border-color: var(--btn-bg);
+    color: var(--btn-fg);
+  }
+
+  .btn-autopilot.active .kbd {
+    background-color: rgba(255, 255, 255, 0.16);
+    border-color: rgba(255, 255, 255, 0.25);
+    color: inherit;
+  }
+
+  .session-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .card-label {
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--muted);
+  }
+
+  .timer-val {
+    font-size: 30px;
+    font-weight: 500;
+    line-height: 1.1;
+    color: var(--text);
+    margin-top: 4px;
+  }
+
+  .progress-track {
+    height: 6px;
+    background-color: var(--raised);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    width: 100%;
+    height: 100%;
+    background-color: var(--accent);
+    border-radius: 4px;
+    transform-origin: left center;
+    transform: scaleX(0.988);
+    transition: transform 320ms var(--ease), background-color 180ms var(--ease);
+  }
+
+  .mini-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+  }
+
+  .mini-card {
+    background-color: var(--card);
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    padding: 16px;
+    box-shadow: var(--shadow-card);
+  }
+
+  .mini-k {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--muted);
+  }
+
+  .mini-v {
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--text);
+    margin-top: 6px;
+    line-height: 1.25;
+  }
+
+  .mini-sub {
+    font-size: 12px;
+    margin-top: 4px;
+    color: var(--muted);
+  }
+
+  .mini-sub.ok { color: var(--ok); }
+  .mini-sub.warn { color: var(--warn); }
+
+  /* Chart card */
+  .chart-card {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 224px;
+  }
+
+  .chart-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .chart-title {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  .chart-stats {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .legend-swatch {
+    width: 12px;
+    height: 2px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+
+  .legend-swatch.rx { background-color: var(--accent); }
+  .legend-swatch.tx { background-color: var(--muted); }
+
+  .chart-stats b {
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  .chart-svg-wrap {
+    flex: 1;
+    display: flex;
+    align-items: stretch;
+  }
+
+  .chart-svg {
+    width: 100%;
+    height: 172px;
+    display: block;
+  }
+
+  .svg-grid {
+    stroke: var(--grid-line);
+    stroke-width: 1;
+  }
+
+  .svg-axis-label {
+    fill: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Screen 2 */
+  .stats-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+
+  .stat-figure {
+    font-size: 28px;
+    font-weight: 500;
+    line-height: 1.1;
+    color: var(--text);
+    margin-top: 8px;
+  }
+
+  .stat-figure.accent { color: var(--accent); }
+
+  .table-wrap {
+    background-color: var(--card);
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: var(--shadow-card);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  th {
+    text-align: left;
+    height: 36px;
+    padding: 8px 16px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+    background-color: var(--sidebar);
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  td {
+    height: 52px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--hairline);
+    vertical-align: middle;
+    color: var(--text);
+    transition: background-color 140ms var(--ease);
+  }
+
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background-color: var(--sidebar); }
+  tbody tr.is-active td { background-color: var(--raised); }
+  tbody tr.is-active td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
+
+  .node-cell-name { font-size: 14px; font-weight: 500; color: var(--text); }
+  .node-cell-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  .state-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .state-ok { color: var(--ok); }
+  .state-warn { color: var(--warn); }
+  .state-muted { color: var(--text-2); }
+
+  .actions { display: flex; align-items: center; gap: 8px; }
+
+  /* Screen 3 */
+  .settings-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+
+  .card-section-title {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--text);
+    margin-bottom: 8px;
+  }
+
+  .setting-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .setting-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .setting-name { font-size: 14px; font-weight: 500; color: var(--text); }
+  .setting-desc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  .switch {
+    width: 40px;
+    height: 24px;
+    border-radius: 12px;
+    background-color: var(--raised);
+    border: 1px solid var(--hairline-strong);
+    position: relative;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 150ms var(--ease), border-color 150ms var(--ease);
+  }
+
+  .switch.on { background-color: var(--accent); border-color: var(--accent); }
+  body.dark .switch.on { background-color: var(--btn-bg); border-color: var(--btn-bg); }
+
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background-color: var(--card);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    transition: transform 150ms var(--ease);
+  }
+
+  .switch.on::after { transform: translateX(16px); }
+
+  .seg-group {
+    display: inline-flex;
+    background-color: var(--sidebar);
+    border: 1px solid var(--hairline);
+    border-radius: 8px;
+    padding: 2px;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  .seg-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    height: 28px;
+    padding: 0 12px;
+    border-radius: 6px;
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 140ms var(--ease), color 140ms var(--ease);
+  }
+
+  .seg-btn.active {
+    background-color: var(--card);
+    color: var(--text);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  }
+
+  .toast {
+    position: absolute;
+    bottom: 20px;
+    right: 24px;
+    background-color: var(--text);
+    color: var(--card);
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    box-shadow: var(--shadow-window);
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 180ms var(--ease), transform 180ms var(--ease);
+    pointer-events: none;
+    z-index: 20;
+  }
+
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  /* Android Mobile Frame */
+  .phone-wrap {
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+
+  body.is-android .phone-wrap {
+    display: flex;
+  }
+
+  .phone-frame {
+    width: 376px;
+    height: 744px;
+    background-color: var(--window);
+    border: 6px solid var(--phone-bezel);
+    border-radius: 36px;
+    box-shadow: var(--shadow-window);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .phone-status {
+    height: 36px;
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: var(--text-2);
+    flex-shrink: 0;
+    background-color: var(--window);
+  }
+
+  .phone-pill {
+    width: 64px;
+    height: 16px;
+    border-radius: 8px;
+    background-color: var(--phone-bezel);
+  }
+
+  .phone-head {
+    padding: 8px 16px 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--hairline);
+    flex-shrink: 0;
+  }
+
+  .phone-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .m-page { display: none; flex-direction: column; gap: 12px; }
+  .m-page.active { display: flex; }
+
+  .m-card {
+    background-color: var(--card);
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    padding: 16px;
+    box-shadow: var(--shadow-card);
+  }
+
+  .m-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .m-mini {
+    background-color: var(--card);
+    border: 1px solid var(--hairline);
+    border-radius: 10px;
+    padding: 12px;
+  }
+
+  .m-profile-card {
+    background-color: var(--card);
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .m-profile-card.is-active {
+    background-color: var(--raised);
+    box-shadow: inset 2px 0 0 var(--accent);
+  }
+
+  .phone-nav {
+    height: 64px;
+    background-color: var(--sidebar);
+    border-top: 1px solid var(--hairline);
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 6px 10px;
+    flex-shrink: 0;
+  }
+
+  .m-nav-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    border-radius: 8px;
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: color 150ms var(--ease), background-color 150ms var(--ease);
+  }
+
+  .m-nav-btn svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .m-nav-btn.active {
+    color: var(--accent);
+    background-color: var(--card);
+  }
+
+  .phone-toast {
+    position: absolute;
+    bottom: 76px;
+    left: 16px;
+    right: 16px;
+    background-color: var(--text);
+    color: var(--card);
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 500;
+    text-align: center;
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 180ms var(--ease), transform 180ms var(--ease);
+    pointer-events: none;
+  }
+
+  .phone-toast.show { opacity: 1; transform: translateY(0); }
+
+  @media (max-width: 820px) {
+    body:not(.force-desktop) .view-bar { display: none; }
+    body:not(.force-desktop) .app-window { display: none; }
+    body:not(.force-desktop) .phone-wrap { display: flex; }
+  }
+</style>
+</head>
+<body>
+<div class="view-bar">
+  <div class="view-hint">
+    <span data-i18n="hintLabel">Клавиши демонстрации:</span>
+    <span><span class="kbd-light">Alt R</span> <span data-i18n="hintRotate">смена профиля</span></span>
+    <span><span class="kbd-light">Alt K</span> <span data-i18n="hintKs">тест Kill Switch</span></span>
+    <span><span class="kbd-light">Alt D</span> <span data-i18n="hintAuto">автопилот</span></span>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px;">
+    <button class="btn-secondary btn-autopilot" id="autopilotBtn" onclick="toggleAutopilot()">
+      <span id="autopilotBtnLabel" data-i18n="autoBtn">Автопилот</span>
+      <kbd class="kbd">Alt D</kbd>
+    </button>
+    <div class="seg-group" role="group" aria-label="Платформа прототипа">
+      <button class="seg-btn active" id="viewDesktopBtn" onclick="setView('desktop')">Windows</button>
+      <button class="seg-btn" id="viewAndroidBtn" onclick="setView('android')">Android</button>
+    </div>
+  </div>
+</div>
+
+<!-- ДЕСКТОПНОЕ ОКНО TAURI (WINDOWS) -->
+<div class="app-window">
+  <aside class="sidebar">
+    <div>
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 6h10l-2.5-2.5"/>
+            <path d="M16 14H6l2.5 2.5"/>
+            <circle cx="4" cy="14" r="1.5" fill="currentColor" stroke="none"/>
+            <circle cx="16" cy="6" r="1.5" fill="currentColor" stroke="none"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">ShiftVPN</div>
+          <div class="brand-sub mono" data-i18n="brandSub">Tauri · v1.0</div>
+        </div>
+      </div>
+
+      <div class="nav-label" data-i18n="navSection">Рабочая область</div>
+      <nav class="nav" aria-label="Разделы интерфейса">
+        <button class="nav-btn active" data-tab="main" onclick="switchTab('main')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+          <span data-i18n="navMain">Подключение</span>
+        </button>
+        <button class="nav-btn" data-tab="profiles" onclick="switchTab('profiles')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m12 2 9 4.5-9 4.5-9-4.5Z"/>
+            <path d="m3 12 9 4.5 9-4.5"/>
+            <path d="m3 17.5 9 4.5 9-4.5"/>
+          </svg>
+          <span data-i18n="navProfiles">Профили и экспорт</span>
+        </button>
+        <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="4" x2="20" y1="8" y2="8"/>
+            <line x1="4" x2="20" y1="16" y2="16"/>
+            <circle cx="9" cy="8" r="2.5" fill="var(--sidebar)"/>
+            <circle cx="15" cy="16" r="2.5" fill="var(--sidebar)"/>
+          </svg>
+          <span data-i18n="navSettings">Безопасность</span>
+        </button>
+      </nav>
+    </div>
+
+    <div class="side-status">
+      <div class="side-status-row">
+        <span data-i18n="sideRam">Память клиента</span>
+        <span class="mono" data-i18n="sideRamVal">38 / 150 МБ</span>
+      </div>
+      <div class="side-status-row">
+        <span data-i18n="sidePool">Резерв SQLCipher</span>
+        <span class="mono" id="sidePoolVal" style="color: var(--accent);">3 профиля</span>
+      </div>
+      <div class="side-status-row">
+        <span data-i18n="sideCore">Ядро туннеля</span>
+        <span class="mono" id="sideCoreVal">Xray-core</span>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <!-- ЭКРАН 1: ПОДКЛЮЧЕНИЕ -->
+    <section id="page-main" class="page active">
+      <div class="top-bar">
+        <div>
+          <h1 class="page-title" data-i18n="mainTitle">Активное соединение</h1>
+          <div class="page-sub" data-i18n="mainSub">Автоматическая ротация временных профилей доступа</div>
+        </div>
+        <div class="status-inline" id="topStatusBadge">
+          <span class="status-dot ok" id="topStatusDot"></span>
+          <span id="topStatusText" data-i18n="statusProtected">Туннель защищен · утечек нет</span>
+        </div>
+      </div>
+
+      <div class="hero-grid">
+        <div class="card hero-action">
+          <div>
+            <div class="route-sig mono">
+              <span class="status-dot ok" id="routeDot"></span>
+              <span id="routeSigText">VLESS · Xray-core · #104</span>
+            </div>
+            <div class="node-title" id="nodeTitle">Франкфурт, DE</div>
+            <div class="node-meta mono" id="nodeMeta">185.224.132.48 · 42 мс · HWID A9F4-882C</div>
+          </div>
+
+          <div class="step-strip mono" id="stepStrip">
+            <div class="step-item" id="step0" data-i18n="stepKs">1. Kill Switch</div>
+            <div class="step-item" id="step1" data-i18n="stepHwid">2. HWID</div>
+            <div class="step-item" id="step2" data-i18n="stepDns">3. DNS</div>
+            <div class="step-item" id="step3" data-i18n="stepConn">4. Узел</div>
+          </div>
+
+          <button class="btn-primary" id="rotateBtn" onclick="rotateProfile()">
+            <span id="rotateBtnLabel" data-i18n="rotateBtn">Сменить профиль</span>
+            <kbd class="kbd">Alt R</kbd>
+          </button>
+        </div>
+
+        <div class="card session-card">
+          <div>
+            <div class="card-label" data-i18n="timerLbl">Остаток пробной сессии</div>
+            <div class="timer-val mono" id="timerVal">23:42:18</div>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="timerBar"></div>
+          </div>
+          <div class="card-label" style="font-size: 12px;" data-i18n="timerHint">Уведомление за 5 минут до смены узла</div>
+        </div>
+      </div>
+
+      <div class="mini-grid">
+        <div class="mini-card">
+          <div class="mini-k" data-i18n="statHwidLbl">Идентификатор HWID</div>
+          <div class="mini-v mono" id="hwidVal">A9F4-882C</div>
+          <div class="mini-sub ok" id="hwidSub" data-i18n="statHwidSub">Подменен</div>
+        </div>
+        <div class="mini-card">
+          <div class="mini-k" data-i18n="statDnsLbl">Сетевой стек и DNS</div>
+          <div class="mini-v mono" id="dnsVal" data-i18n="statDnsVal">0 утечек</div>
+          <div class="mini-sub ok" id="dnsSub" data-i18n="statDnsSub">Кэш очищен</div>
+        </div>
+        <div class="mini-card">
+          <div class="mini-k" data-i18n="statSwitchLbl">Последняя ротация</div>
+          <div class="mini-v mono" id="switchTimeVal">4,2 с</div>
+          <div class="mini-sub" data-i18n="statSwitchSub">При норме до 10 с</div>
+        </div>
+        <div class="mini-card">
+          <div class="mini-k" data-i18n="statKsLbl">Защита Kill Switch</div>
+          <div class="mini-v" id="ksVal" data-i18n="statKsOn">Включена</div>
+          <div class="mini-sub ok" id="ksSub" data-i18n="statKsSubOn">Блокировка разрывов</div>
+        </div>
+      </div>
+
+      <div class="card chart-card">
+        <div class="chart-head">
+          <div class="chart-title" data-i18n="chartTitle">Пропускная способность туннеля</div>
+          <div class="chart-stats">
+            <span class="legend-item">
+              <span class="legend-swatch rx"></span>
+              <span data-i18n="rxLabel">Входящий</span>
+              <b class="mono" id="rxVal">48,4 Мбит/с</b>
+            </span>
+            <span class="legend-item">
+              <span class="legend-swatch tx"></span>
+              <span data-i18n="txLabel">Исходящий</span>
+              <b class="mono" id="txVal">14,2 Мбит/с</b>
+            </span>
+            <span class="legend-item">
+              <span data-i18n="volLabel">За сессию</span>
+              <b class="mono" id="volVal">1,24 ГБ</b>
+            </span>
+          </div>
+        </div>
+        <div class="chart-svg-wrap">
+          <svg class="chart-svg" viewBox="0 0 848 172" aria-label="График сетевого трафика">
+            <defs>
+              <linearGradient id="rxFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.16"/>
+                <stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <line class="svg-grid" x1="68" y1="16" x2="836" y2="16" stroke-dasharray="3 3"/>
+            <line class="svg-grid" x1="68" y1="76" x2="836" y2="76" stroke-dasharray="3 3"/>
+            <line class="svg-grid" x1="68" y1="136" x2="836" y2="136"/>
+
+            <text class="svg-axis-label" x="0" y="20" data-i18n="yAxis60">60 Мбит/с</text>
+            <text class="svg-axis-label" x="0" y="80" data-i18n="yAxis30">30 Мбит/с</text>
+            <text class="svg-axis-label" x="0" y="140" data-i18n="yAxis0">0 Мбит/с</text>
+
+            <path id="chartArea" d="" fill="url(#rxFill)"/>
+            <path id="chartRxLine" d="" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+            <path id="chartTxLine" d="" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4 4" stroke-linecap="round"/>
+            <circle id="chartLiveDot" cx="836" cy="39" r="3.5" fill="var(--accent)"/>
+
+            <text class="svg-axis-label" x="68" y="160" data-i18n="axis60">-60 с</text>
+            <text class="svg-axis-label" x="256" y="160" data-i18n="axis45">-45 с</text>
+            <text class="svg-axis-label" x="448" y="160" data-i18n="axis30">-30 с</text>
+            <text class="svg-axis-label" x="640" y="160" data-i18n="axis15">-15 с</text>
+            <text class="svg-axis-label" x="836" y="160" text-anchor="end" data-i18n="axisNow">сейчас</text>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- ЭКРАН 2: ПРОФИЛИ И ЭКСПОРТ -->
+    <section id="page-profiles" class="page">
+      <div class="top-bar">
+        <div>
+          <h1 class="page-title" data-i18n="profTitle">Локальные профили и экспорт</h1>
+          <div class="page-sub" data-i18n="profSub">Зашифрованное хранилище SQLite и SQLCipher</div>
+        </div>
+        <button class="btn-primary btn-compact" onclick="queueReplenish()" data-i18n="replenishBtn">Пополнить резерв</button>
+      </div>
+
+      <div class="stats-3">
+        <div class="card">
+          <div class="mini-k" data-i18n="poolReadyLbl">В резерве готовы</div>
+          <div class="stat-figure accent mono" id="poolReadyCount">3</div>
+          <div class="mini-sub" id="poolTotalSub">Всего 4 профиля в базе</div>
+        </div>
+        <div class="card">
+          <div class="mini-k" data-i18n="regRateLbl">Успешность авторегистрации</div>
+          <div class="stat-figure mono">97,4 %</div>
+          <div class="mini-sub ok" data-i18n="regRateSub">Целевой порог от 95 %</div>
+        </div>
+        <div class="card">
+          <div class="mini-k" data-i18n="cipherLbl">Шифрование хранилища</div>
+          <div class="stat-figure mono">AES-256</div>
+          <div class="mini-sub" data-i18n="cipherSub">Экспорт .conf и .ovpn</div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="colNode">Узел и адрес</th>
+              <th data-i18n="colProto">Протокол</th>
+              <th data-i18n="colPing">Задержка</th>
+              <th data-i18n="colRemain">Остаток сессии</th>
+              <th data-i18n="colState">Состояние</th>
+              <th data-i18n="colActions">Действия</th>
+            </tr>
+          </thead>
+          <tbody id="profilesBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ЭКРАН 3: БЕЗОПАСНОСТЬ И НАСТРОЙКИ -->
+    <section id="page-settings" class="page">
+      <div class="top-bar">
+        <div>
+          <h1 class="page-title" data-i18n="setTitle">Безопасность и настройки</h1>
+          <div class="page-sub" data-i18n="setSub">Локальный контур защиты, почтовые шлюзы и интерфейс</div>
+        </div>
+        <div class="status-inline">
+          <span class="status-dot accent"></span>
+          <span data-i18n="setEncrypted">Ключи зашифрованы · SQLCipher</span>
+        </div>
+      </div>
+
+      <div class="settings-grid">
+        <div class="card">
+          <div class="card-section-title" data-i18n="secCardTitle">Локальный контур защиты</div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-name" data-i18n="setKsName">Kill Switch</div>
+              <div class="setting-desc" data-i18n="setKsDesc">Блокировка трафика при разрыве туннеля</div>
+            </div>
+            <button class="switch on" id="swKillSwitch" role="switch" aria-checked="true" aria-label="Kill Switch" onclick="toggleSecuritySwitch('ks', this)"></button>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-name" data-i18n="setHwidName">Подмена HWID и Machine GUID</div>
+              <div class="setting-desc" data-i18n="setHwidDesc">Обновление меток перед новой сессией</div>
+            </div>
+            <button class="switch on" id="swHwid" role="switch" aria-checked="true" aria-label="HWID" onclick="toggleSecuritySwitch('hwid', this)"></button>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-name" data-i18n="setDnsName">Сброс кэша DNS и адаптера</div>
+              <div class="setting-desc" data-i18n="setDnsDesc">Очистка сетевого стека при смене профиля</div>
+            </div>
+            <button class="switch on" id="swDns" role="switch" aria-checked="true" aria-label="DNS" onclick="toggleSecuritySwitch('dns', this)"></button>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-name" data-i18n="setNotifyName">Уведомление за 5 минут</div>
+              <div class="setting-desc" data-i18n="setNotifyDesc">Предупреждение до окончания пробного периода</div>
+            </div>
+            <button class="switch on" id="swNotify" role="switch" aria-checked="true" aria-label="Уведомления" onclick="toggleSecuritySwitch('notify', this)"></button>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-name" data-i18n="testKsTitle">Имитация обрыва туннеля</div>
+              <div class="setting-desc" data-i18n="testKsDesc">Проверка срабатывания Kill Switch и автоподхвата узла</div>
+            </div>
+            <button class="btn-secondary" onclick="triggerKillSwitchDemo()">
+              <span data-i18n="testKsBtn">Проверить</span>
+              <kbd class="kbd">Alt K</kbd>
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-section-title" data-i18n="uiCardTitle">Интерфейс и почтовые шлюзы</div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-name" data-i18n="setThemeName">Тема оформления</div>
+              <div class="setting-desc" data-i18n="setThemeDesc">Светлая бумажная или графитовая темная</div>
+            </div>
+            <div class="seg-group" role="group" aria-label="Тема оформления">
+              <button class="seg-btn active" id="themeLightBtn" onclick="setTheme(false)" data-i18n="themeLight">Светлая</button>
+              <button class="seg-btn" id="themeDarkBtn" onclick="setTheme(true)" data-i18n="themeDark">Темная</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-name" data-i18n="setLangName">Язык интерфейса</div>
+              <div class="setting-desc" data-i18n="setLangDesc">Переключение русской и английской локализации</div>
+            </div>
+            <div class="seg-group" role="group" aria-label="Язык интерфейса">
+              <button class="seg-btn active" id="langRuBtn" onclick="setLang('ru')">Русский</button>
+              <button class="seg-btn" id="langEnBtn" onclick="setLang('en')">English</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-name" data-i18n="gwPrimaryName">Основной почтовый шлюз</div>
+              <div class="setting-desc mono" data-i18n="gwPrimaryDesc">TempMail Primary API · 180 мс</div>
+            </div>
+            <span class="state-cell state-ok"><span class="status-dot ok"></span><span data-i18n="gwOnline">Доступен</span></span>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-name" data-i18n="gwBackupName">Резервный почтовый шлюз</div>
+              <div class="setting-desc" data-i18n="gwBackupDesc">Автоматическое переключение до 5 с</div>
+            </div>
+            <span class="state-cell state-muted"><span class="status-dot muted"></span><span data-i18n="gwReady">Готов</span></span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</div>
+
+<!-- МОБИЛЬНЫЙ КЛИЕНТ ANDROID -->
+<div class="phone-wrap">
+  <div class="phone-frame" id="phoneFrame">
+    <div class="phone-status">
+      <span class="mono">14:30</span>
+      <div class="phone-pill" aria-hidden="true"></div>
+      <span class="mono">5G · VPN</span>
+    </div>
+
+    <div class="phone-head">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 6h10l-2.5-2.5"/>
+            <path d="M16 14H6l2.5 2.5"/>
+            <circle cx="4" cy="14" r="1.5" fill="currentColor" stroke="none"/>
+            <circle cx="16" cy="6" r="1.5" fill="currentColor" stroke="none"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name" style="font-size:15px;">ShiftVPN</div>
+          <div class="brand-sub mono" style="font-size:11px;" data-i18n="mSub">Android · v1.0</div>
+        </div>
+      </div>
+      <div class="status-inline" id="mStatusBadge" style="padding:4px 8px;font-size:11px;">
+        <span class="status-dot ok" id="mStatusDot"></span>
+        <span id="mStatusText" data-i18n="mProtected">Защищен</span>
+      </div>
+    </div>
+
+    <div class="phone-content">
+      <!-- Мобильный экран 1 -->
+      <div id="m-page-main" class="m-page active">
+        <div class="m-card" style="display:flex;flex-direction:column;gap:12px;">
+          <div>
+            <div class="route-sig mono" style="font-size:11.5px;">
+              <span class="status-dot ok" id="mRouteDot"></span>
+              <span id="mRouteSig">VLESS · Xray-core · #104</span>
+            </div>
+            <div style="font-size:21px;font-weight:500;margin-top:6px;" id="mNodeTitle">Франкфурт, DE</div>
+            <div class="mono" style="font-size:11.5px;color:var(--muted);margin-top:2px;" id="mNodeMeta">185.224.132.48 · 42 мс</div>
+          </div>
+
+          <div class="step-strip mono" id="mStepStrip" style="grid-template-columns:repeat(2,1fr);gap:4px;">
+            <div class="step-item" id="mStep0" data-i18n="stepKs">1. Kill Switch</div>
+            <div class="step-item" id="mStep1" data-i18n="stepHwid">2. HWID</div>
+            <div class="step-item" id="mStep2" data-i18n="stepDns">3. DNS</div>
+            <div class="step-item" id="mStep3" data-i18n="stepConn">4. Узел</div>
+          </div>
+
+          <button class="btn-primary" id="mRotateBtn" style="height:40px;" onclick="rotateProfile()">
+            <span id="mRotateLabel" data-i18n="rotateBtn">Сменить профиль</span>
+          </button>
+        </div>
+
+        <div class="m-card" style="display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;">
+            <span class="card-label" style="font-size:12px;" data-i18n="timerLbl">Остаток пробной сессии</span>
+            <span class="mono" id="mTimerVal" style="font-size:20px;font-weight:500;">23:42:18</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="mTimerBar"></div>
+          </div>
+        </div>
+
+        <div class="m-grid-2">
+          <div class="m-mini">
+            <div class="mini-k">HWID</div>
+            <div class="mini-v mono" style="font-size:14px;" id="mHwidVal">A9F4-882C</div>
+            <div class="mini-sub ok" id="mHwidSub" data-i18n="statHwidSub">Подменен</div>
+          </div>
+          <div class="m-mini">
+            <div class="mini-k">Kill Switch</div>
+            <div class="mini-v" style="font-size:14px;" id="mKsVal" data-i18n="statKsOn">Включена</div>
+            <div class="mini-sub ok" id="mKsSub" data-i18n="statDnsVal">0 утечек</div>
+          </div>
+        </div>
+
+        <div class="m-card" style="display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:13px;font-weight:500;" data-i18n="mChartTitle">Трафик туннеля</span>
+            <span class="mono" style="font-size:12px;color:var(--accent);" id="mRxVal">48,4 Мбит/с</span>
+          </div>
+          <svg viewBox="0 0 328 96" style="width:100%;height:96px;display:block;" aria-hidden="true">
+            <defs>
+              <linearGradient id="mRxFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.18"/>
+                <stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <line class="svg-grid" x1="0" y1="14" x2="320" y2="14" stroke-dasharray="3 3"/>
+            <line class="svg-grid" x1="0" y1="48" x2="320" y2="48" stroke-dasharray="3 3"/>
+            <line class="svg-grid" x1="0" y1="82" x2="320" y2="82"/>
+            <path id="mChartArea" d="" fill="url(#mRxFill)"/>
+            <path id="mChartRx" d="" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+            <path id="mChartTx" d="" fill="none" stroke="var(--muted)" stroke-width="1.3" stroke-dasharray="3 3" stroke-linecap="round"/>
+            <circle id="mChartDot" cx="320" cy="24" r="3" fill="var(--accent)"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Мобильный экран 2 -->
+      <div id="m-page-profiles" class="m-page">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div style="font-size:18px;font-weight:500;" data-i18n="navProfiles">Профили и экспорт</div>
+            <div class="mono" style="font-size:11.5px;color:var(--muted);" id="mPoolSub">SQLCipher · 3 в резерве</div>
+          </div>
+          <button class="btn-secondary" onclick="queueReplenish()" data-i18n="mAddBtn">+ Резерв</button>
+        </div>
+        <div id="mProfilesList" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+
+      <!-- Мобильный экран 3 -->
+      <div id="m-page-settings" class="m-page">
+        <div class="m-card" style="padding:12px 16px;">
+          <div class="card-section-title" style="font-size:14px;" data-i18n="secCardTitle">Локальный контур защиты</div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-name" style="font-size:13px;" data-i18n="setKsName">Kill Switch</div>
+              <div class="setting-desc" data-i18n="statKsSubOn">Блокировка разрывов</div>
+            </div>
+            <button class="switch on" id="mSwKs" role="switch" aria-checked="true" onclick="toggleSecuritySwitch('ks', this)"></button>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-name" style="font-size:13px;" data-i18n="setHwidName">Подмена HWID и Machine GUID</div>
+            </div>
+            <button class="switch on" id="mSwHwid" role="switch" aria-checked="true" onclick="toggleSecuritySwitch('hwid', this)"></button>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-name" style="font-size:13px;" data-i18n="setDnsName">Сброс кэша DNS и адаптера</div>
+            </div>
+            <button class="switch on" id="mSwDns" role="switch" aria-checked="true" onclick="toggleSecuritySwitch('dns', this)"></button>
+          </div>
+          <div class="setting-row">
+            <div class="setting-name" style="font-size:13px;" data-i18n="testKsTitle">Имитация обрыва туннеля</div>
+            <button class="btn-secondary" onclick="triggerKillSwitchDemo()" data-i18n="testKsBtn">Проверить</button>
+          </div>
+        </div>
+
+        <div class="m-card" style="padding:12px 16px;">
+          <div class="setting-row" style="padding-top:4px;">
+            <div class="setting-name" style="font-size:13px;" data-i18n="setThemeName">Тема оформления</div>
+            <div class="seg-group">
+              <button class="seg-btn active" id="mThemeLightBtn" onclick="setTheme(false)" data-i18n="themeLight">Светлая</button>
+              <button class="seg-btn" id="mThemeDarkBtn" onclick="setTheme(true)" data-i18n="themeDark">Темная</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-name" style="font-size:13px;" data-i18n="setLangName">Язык интерфейса</div>
+            <div class="seg-group">
+              <button class="seg-btn active" id="mLangRuBtn" onclick="setLang('ru')">RU</button>
+              <button class="seg-btn" id="mLangEnBtn" onclick="setLang('en')">EN</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <nav class="phone-nav" aria-label="Мобильная навигация">
+      <button class="m-nav-btn active" data-tab="main" onclick="switchTab('main')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/>
+          <path d="m9 12 2 2 4-4"/>
+        </svg>
+        <span data-i18n="mNavMain">Туннель</span>
+      </button>
+      <button class="m-nav-btn" data-tab="profiles" onclick="switchTab('profiles')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m12 2 9 4.5-9 4.5-9-4.5Z"/>
+          <path d="m3 12 9 4.5 9-4.5"/>
+          <path d="m3 17.5 9 4.5 9-4.5"/>
+        </svg>
+        <span data-i18n="mNavProfiles">Профили</span>
+      </button>
+      <button class="m-nav-btn" data-tab="settings" onclick="switchTab('settings')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="4" x2="20" y1="8" y2="8"/>
+          <line x1="4" x2="20" y1="16" y2="16"/>
+          <circle cx="9" cy="8" r="2.5" fill="var(--sidebar)"/>
+          <circle cx="15" cy="16" r="2.5" fill="var(--sidebar)"/>
+        </svg>
+        <span data-i18n="navSettings">Безопасность</span>
+      </button>
+    </nav>
+
+    <div id="mToast" class="phone-toast" role="status" aria-live="polite"></div>
+  </div>
+</div>
+
+<script>
+  const state = {
+    lang: 'ru',
+    dark: false,
+    view: 'desktop',
+    ks: true,
+    hwidAuto: true,
+    dnsFlush: true,
+    notify5m: true,
+    busy: false,
+    killSwitchTripped: false,
+    autopilot: false,
+    autopilotTimers: [],
+    activeIndex: 0,
+    nextId: 108,
+    remainingSec: 23 * 3600 + 42 * 60 + 18,
+    sessionGb: 1.24,
+    rxSeries: [12, 16, 22, 26, 28, 27, 29, 34, 39, 41, 41, 40, 42, 45, 47, 48, 47, 48, 49, 48.4],
+    txSeries: [6, 7, 9, 10, 10, 10, 11, 12, 12, 13, 13, 13, 14, 14, 14, 15, 14, 14, 14, 14.2],
+    profiles: [
+      {
+        id: '#104', cityRu: 'Франкфурт, DE', cityEn: 'Frankfurt, DE',
+        ip: '185.224.132.48', ping: 42, proto: 'Xray-core (VLESS)', shortProto: 'VLESS · Xray-core',
+        core: 'Xray-core', hwid: 'A9F4-882C', switchSec: '4,2', switchSecEn: '4.2',
+        remainSec: 23 * 3600 + 42 * 60 + 18, remainRu: '23 ч 42 мин', remainEn: '23h 42m',
+        status: 'active', ext: '.conf', filePrefix: 'frankfurt_104', rxBase: 48.4, txBase: 14.2
+      },
+      {
+        id: '#105', cityRu: 'Хельсинки, FI', cityEn: 'Helsinki, FI',
+        ip: '95.216.84.19', ping: 36, proto: 'Xray-core (VLESS)', shortProto: 'VLESS · Xray-core',
+        core: 'Xray-core', hwid: 'C3D1-410E', switchSec: '3,8', switchSecEn: '3.8',
+        remainSec: 23 * 3600 + 59 * 60 + 58, remainRu: '24 ч 00 мин', remainEn: '24h 00m',
+        status: 'ready', ext: '.conf', filePrefix: 'helsinki_105', rxBase: 52.1, txBase: 16.8
+      },
+      {
+        id: '#106', cityRu: 'Амстердам, NL', cityEn: 'Amsterdam, NL',
+        ip: '45.141.57.92', ping: 49, proto: 'OpenVPN', shortProto: 'OpenVPN · UDP',
+        core: 'OpenVPN', hwid: '7B2A-904F', switchSec: '4,5', switchSecEn: '4.5',
+        remainSec: 23 * 3600 + 59 * 60 + 58, remainRu: '24 ч 00 мин', remainEn: '24h 00m',
+        status: 'ready', ext: '.ovpn', filePrefix: 'amsterdam_106', rxBase: 41.6, txBase: 11.9
+      },
+      {
+        id: '#107', cityRu: 'Варшава, PL', cityEn: 'Warsaw, PL',
+        ip: '194.36.24.11', ping: 44, proto: 'Happ (V2Ray)', shortProto: 'V2Ray · Happ',
+        core: 'Happ', hwid: 'E51C-227B', switchSec: '4,1', switchSecEn: '4.1',
+        remainSec: 18 * 3600 + 15 * 60 + 10, remainRu: '18 ч 15 мин', remainEn: '18h 15m',
+        status: 'warn', ext: '.conf', filePrefix: 'warsaw_107', rxBase: 45.8, txBase: 13.5
+      }
+    ]
+  };
+
+  const dict = {
+    ru: {
+      hintLabel: 'Клавиши демонстрации:',
+      hintRotate: 'смена профиля',
+      hintKs: 'тест Kill Switch',
+      hintAuto: 'автопилот',
+      autoBtn: 'Автопилот',
+      autoStopBtn: 'Стоп',
+      autoStart: 'Автопилот: демонстрация ShiftVPN',
+      autoDone: 'Демонстрация завершена · Alt+D для повтора',
+      autoCancelled: 'Автопилот остановлен',
+      brandSub: 'Tauri · v1.0',
+      mSub: 'Android · v1.0',
+      mProtected: 'Защищен',
+      mBlocked: 'Блокирован',
+      navSection: 'Рабочая область',
+      navMain: 'Подключение',
+      navProfiles: 'Профили и экспорт',
+      navSettings: 'Безопасность',
+      mNavMain: 'Туннель',
+      mNavProfiles: 'Профили',
+      sideRam: 'Память клиента',
+      sideRamVal: '38 / 150 МБ',
+      sidePool: 'Резерв SQLCipher',
+      sideCore: 'Ядро туннеля',
+      mainTitle: 'Активное соединение',
+      mainSub: 'Автоматическая ротация временных профилей доступа',
+      statusProtected: 'Туннель защищен · утечек нет',
+      statusUnprotected: 'Контур ослаблен · проверьте Kill Switch',
+      statusTripped: 'Kill Switch · трафик заблокирован · утечек 0',
+      rotateBtn: 'Сменить профиль',
+      rotatingBtn: 'Выполняется ротация...',
+      emergencyBtn: 'Аварийная смена узла...',
+      stepKs: '1. Kill Switch',
+      stepHwid: '2. HWID',
+      stepDns: '3. DNS',
+      stepConn: '4. Узел',
+      timerLbl: 'Остаток пробной сессии',
+      timerHint: 'Уведомление за 5 минут до смены узла',
+      statHwidLbl: 'Идентификатор HWID',
+      statHwidSub: 'Подменен',
+      statHwidManual: 'Фиксирован',
+      statDnsLbl: 'Сетевой стек и DNS',
+      statDnsVal: '0 утечек',
+      statDnsSub: 'Кэш очищен',
+      statDnsManual: 'Ручной сброс',
+      statSwitchLbl: 'Последняя ротация',
+      statSwitchSub: 'При норме до 10 с',
+      statKsLbl: 'Защита Kill Switch',
+      statKsOn: 'Включена',
+      statKsOff: 'Отключена',
+      statKsBlocked: 'Сработал',
+      statKsSubOn: 'Блокировка разрывов',
+      statKsSubOff: 'Разрывы не блокируются',
+      chartTitle: 'Пропускная способность туннеля',
+      mChartTitle: 'Трафик туннеля',
+      rxLabel: 'Входящий',
+      txLabel: 'Исходящий',
+      volLabel: 'За сессию',
+      axis60: '-60 с',
+      axis45: '-45 с',
+      axis30: '-30 с',
+      axis15: '-15 с',
+      axisNow: 'сейчас',
+      yAxis60: '60 Мбит/с',
+      yAxis30: '30 Мбит/с',
+      yAxis0: '0 Мбит/с',
+      profTitle: 'Локальные профили и экспорт',
+      profSub: 'Зашифрованное хранилище SQLite и SQLCipher',
+      replenishBtn: 'Пополнить резерв',
+      mAddBtn: '+ Резерв',
+      poolReadyLbl: 'В резерве готовы',
+      regRateLbl: 'Успешность авторегистрации',
+      regRateSub: 'Целевой порог от 95 %',
+      cipherLbl: 'Шифрование хранилища',
+      cipherSub: 'Экспорт .conf и .ovpn',
+      colNode: 'Узел и адрес',
+      colProto: 'Протокол',
+      colPing: 'Задержка',
+      colRemain: 'Остаток сессии',
+      colState: 'Состояние',
+      colActions: 'Действия',
+      stateActive: 'Активен',
+      stateReady: 'В резерве',
+      stateWarn: 'Истекает',
+      btnConnect: 'Подключить',
+      btnExport: 'Экспорт ',
+      setTitle: 'Безопасность и настройки',
+      setSub: 'Локальный контур защиты, почтовые шлюзы и интерфейс',
+      setEncrypted: 'Ключи зашифрованы · SQLCipher',
+      secCardTitle: 'Локальный контур защиты',
+      setKsName: 'Kill Switch',
+      setKsDesc: 'Блокировка трафика при разрыве туннеля',
+      setHwidName: 'Подмена HWID и Machine GUID',
+      setHwidDesc: 'Обновление меток перед новой сессией',
+      setDnsName: 'Сброс кэша DNS и адаптера',
+      setDnsDesc: 'Очистка сетевого стека при смене профиля',
+      setNotifyName: 'Уведомление за 5 минут',
+      setNotifyDesc: 'Предупреждение до окончания пробного периода',
+      testKsTitle: 'Имитация обрыва туннеля',
+      testKsDesc: 'Проверка срабатывания Kill Switch и автоподхвата узла',
+      testKsBtn: 'Проверить',
+      uiCardTitle: 'Интерфейс и почтовые шлюзы',
+      setThemeName: 'Тема оформления',
+      setThemeDesc: 'Светлая бумажная или графитовая темная',
+      themeLight: 'Светлая',
+      themeDark: 'Темная',
+      setLangName: 'Язык интерфейса',
+      setLangDesc: 'Переключение русской и английской локализации',
+      gwPrimaryName: 'Основной почтовый шлюз',
+      gwPrimaryDesc: 'TempMail Primary API · 180 мс',
+      gwOnline: 'Доступен',
+      gwBackupName: 'Резервный почтовый шлюз',
+      gwBackupDesc: 'Автоматическое переключение до 5 с',
+      gwReady: 'Готов',
+      pingUnit: 'мс',
+      secUnit: 'с',
+      mbpsUnit: 'Мбит/с',
+      gbUnit: 'ГБ'
+    },
+    en: {
+      hintLabel: 'Demo hotkeys:',
+      hintRotate: 'switch profile',
+      hintKs: 'Kill Switch test',
+      hintAuto: 'autopilot',
+      autoBtn: 'Autopilot',
+      autoStopBtn: 'Stop',
+      autoStart: 'Autopilot: ShiftVPN walkthrough',
+      autoDone: 'Walkthrough complete · Alt+D to replay',
+      autoCancelled: 'Autopilot stopped',
+      brandSub: 'Tauri · v1.0',
+      mSub: 'Android · v1.0',
+      mProtected: 'Protected',
+      mBlocked: 'Blocked',
+      navSection: 'Workspace',
+      navMain: 'Connection',
+      navProfiles: 'Profiles & export',
+      navSettings: 'Security',
+      mNavMain: 'Tunnel',
+      mNavProfiles: 'Profiles',
+      sideRam: 'Client memory',
+      sideRamVal: '38 / 150 MB',
+      sidePool: 'SQLCipher pool',
+      sideCore: 'Tunnel core',
+      mainTitle: 'Active connection',
+      mainSub: 'Automated rotation of temporary access profiles',
+      statusProtected: 'Tunnel protected · zero leaks',
+      statusUnprotected: 'Protection lowered · check Kill Switch',
+      statusTripped: 'Kill Switch · traffic blocked · 0 leaks',
+      rotateBtn: 'Switch profile',
+      rotatingBtn: 'Rotating profile...',
+      emergencyBtn: 'Emergency failover...',
+      stepKs: '1. Kill Switch',
+      stepHwid: '2. HWID',
+      stepDns: '3. DNS',
+      stepConn: '4. Node',
+      timerLbl: 'Trial session remaining',
+      timerHint: 'Notification 5 minutes before node switch',
+      statHwidLbl: 'HWID identifier',
+      statHwidSub: 'Spoofed',
+      statHwidManual: 'Fixed',
+      statDnsLbl: 'Network stack & DNS',
+      statDnsVal: '0 leaks',
+      statDnsSub: 'Cache flushed',
+      statDnsManual: 'Manual flush',
+      statSwitchLbl: 'Last rotation',
+      statSwitchSub: 'Target under 10 s',
+      statKsLbl: 'Kill Switch guard',
+      statKsOn: 'Enabled',
+      statKsOff: 'Disabled',
+      statKsBlocked: 'Tripped',
+      statKsSubOn: 'Drops blocked',
+      statKsSubOff: 'Drops unblocked',
+      chartTitle: 'Tunnel throughput',
+      mChartTitle: 'Tunnel throughput',
+      rxLabel: 'Inbound',
+      txLabel: 'Outbound',
+      volLabel: 'Session',
+      axis60: '-60 s',
+      axis45: '-45 s',
+      axis30: '-30 s',
+      axis15: '-15 s',
+      axisNow: 'now',
+      yAxis60: '60 Mbps',
+      yAxis30: '30 Mbps',
+      yAxis0: '0 Mbps',
+      profTitle: 'Local profiles & export',
+      profSub: 'Encrypted SQLite and SQLCipher vault',
+      replenishBtn: 'Replenish pool',
+      mAddBtn: '+ Pool',
+      poolReadyLbl: 'Ready in pool',
+      regRateLbl: 'Auto-registration rate',
+      regRateSub: 'Target threshold from 95 %',
+      cipherLbl: 'Vault encryption',
+      cipherSub: 'Export .conf and .ovpn',
+      colNode: 'Node & address',
+      colProto: 'Protocol',
+      colPing: 'Latency',
+      colRemain: 'Session left',
+      colState: 'State',
+      colActions: 'Actions',
+      stateActive: 'Active',
+      stateReady: 'Standby',
+      stateWarn: 'Expiring',
+      btnConnect: 'Connect',
+      btnExport: 'Export ',
+      setTitle: 'Security & settings',
+      setSub: 'Local protection perimeter, mail gateways and UI',
+      setEncrypted: 'Keys encrypted · SQLCipher',
+      secCardTitle: 'Local protection perimeter',
+      setKsName: 'Kill Switch',
+      setKsDesc: 'Block traffic on tunnel drop',
+      setHwidName: 'HWID & Machine GUID spoof',
+      setHwidDesc: 'Rotate machine identifiers before new session',
+      setDnsName: 'DNS cache & adapter flush',
+      setDnsDesc: 'Clear network stack on profile change',
+      setNotifyName: '5-minute warning',
+      setNotifyDesc: 'Alert before trial window expires',
+      testKsTitle: 'Simulate tunnel drop',
+      testKsDesc: 'Verify Kill Switch lock and standby recovery',
+      testKsBtn: 'Trigger',
+      uiCardTitle: 'Interface & mail gateways',
+      setThemeName: 'Color theme',
+      setThemeDesc: 'Light paper or graphite dark',
+      themeLight: 'Light',
+      themeDark: 'Dark',
+      setLangName: 'Interface language',
+      setLangDesc: 'Switch Russian and English localization',
+      gwPrimaryName: 'Primary mail gateway',
+      gwPrimaryDesc: 'TempMail Primary API · 180 ms',
+      gwOnline: 'Online',
+      gwBackupName: 'Backup mail gateway',
+      gwBackupDesc: 'Automatic switch under 5 s',
+      gwReady: 'Standby',
+      pingUnit: 'ms',
+      secUnit: 's',
+      mbpsUnit: 'Mbps',
+      gbUnit: 'GB'
+    }
+  };
+
+  function t(key) {
+    return dict[state.lang][key] || key;
+  }
+
+  function fmtNum(val, decimals = 1) {
+    const s = val.toFixed(decimals);
+    return state.lang === 'ru' ? s.replace('.', ',') : s;
+  }
+
+  function fmtTime(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const h = String(Math.floor(s / 3600)).padStart(2, '0');
+    const m = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+    const r = String(s % 60).padStart(2, '0');
+    return `${h}:${m}:${r}`;
+  }
+
+  function pluralProfilesRu(n) {
+    const mod10 = n % 10;
+    const mod100 = n % 100;
+    if (mod10 === 1 && mod100 !== 11) return n + ' профиль';
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return n + ' профиля';
+    return n + ' профилей';
+  }
+
+  function pluralProfilesEn(n) {
+    return n + (n === 1 ? ' profile' : ' profiles');
+  }
+
+  function buildSmoothPath(values, x0, x1, yTop, yBottom, maxVal) {
+    const n = values.length;
+    const pts = values.map((v, i) => {
+      const x = x0 + (x1 - x0) * (i / (n - 1));
+      const clamped = Math.max(0, Math.min(maxVal, v));
+      const y = yBottom - (yBottom - yTop) * (clamped / maxVal);
+      return [x, y];
+    });
+    let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [xA, yA] = pts[i];
+      const [xB, yB] = pts[i + 1];
+      const cx = (xA + xB) / 2;
+      d += ` C${cx.toFixed(1)},${yA.toFixed(1)} ${cx.toFixed(1)},${yB.toFixed(1)} ${xB.toFixed(1)},${yB.toFixed(1)}`;
+    }
+    return { d, lastPt: pts[pts.length - 1] };
+  }
+
+  function renderCharts() {
+    const rxCur = state.rxSeries[state.rxSeries.length - 1];
+    const txCur = state.txSeries[state.txSeries.length - 1];
+    const rxTxt = fmtNum(rxCur, 1) + ' ' + t('mbpsUnit');
+    const txTxt = fmtNum(txCur, 1) + ' ' + t('mbpsUnit');
+    const volTxt = fmtNum(state.sessionGb, 2) + ' ' + t('gbUnit');
+
+    document.getElementById('rxVal').textContent = rxTxt;
+    document.getElementById('txVal').textContent = txTxt;
+    document.getElementById('volVal').textContent = volTxt;
+    document.getElementById('mRxVal').textContent = rxTxt;
+
+    // Desktop SVG: x 68..836, y 16..136, max 60
+    const dRx = buildSmoothPath(state.rxSeries, 68, 836, 16, 136, 60);
+    const dTx = buildSmoothPath(state.txSeries, 68, 836, 16, 136, 60);
+    document.getElementById('chartRxLine').setAttribute('d', dRx.d);
+    document.getElementById('chartArea').setAttribute('d', dRx.d + ' L836,136 L68,136 Z');
+    document.getElementById('chartTxLine').setAttribute('d', dTx.d);
+    const dot = document.getElementById('chartLiveDot');
+    dot.setAttribute('cx', dRx.lastPt[0].toFixed(1));
+    dot.setAttribute('cy', dRx.lastPt[1].toFixed(1));
+
+    // Mobile SVG: x 0..320, y 14..82, max 60
+    const mRx = buildSmoothPath(state.rxSeries, 0, 320, 14, 82, 60);
+    const mTx = buildSmoothPath(state.txSeries, 0, 320, 14, 82, 60);
+    document.getElementById('mChartRx').setAttribute('d', mRx.d);
+    document.getElementById('mChartArea').setAttribute('d', mRx.d + ' L320,82 L0,82 Z');
+    document.getElementById('mChartTx').setAttribute('d', mTx.d);
+    const mDot = document.getElementById('mChartDot');
+    mDot.setAttribute('cx', mRx.lastPt[0].toFixed(1));
+    mDot.setAttribute('cy', mRx.lastPt[1].toFixed(1));
+  }
+
+  function renderAll() {
+    const active = state.profiles[state.activeIndex];
+    const standbyCount = state.profiles.length - 1;
+    const city = state.lang === 'ru' ? active.cityRu : active.cityEn;
+    const pingText = active.ping + ' ' + t('pingUnit');
+    const secText = (state.lang === 'ru' ? active.switchSec : active.switchSecEn) + ' ' + t('secUnit');
+
+    document.getElementById('routeSigText').textContent = active.shortProto + ' · ' + active.id;
+    document.getElementById('nodeTitle').textContent = city;
+    document.getElementById('nodeMeta').textContent = active.ip + ' · ' + pingText + ' · HWID ' + active.hwid;
+    document.getElementById('mRouteSig').textContent = active.shortProto + ' · ' + active.id;
+    document.getElementById('mNodeTitle').textContent = city;
+    document.getElementById('mNodeMeta').textContent = active.ip + ' · ' + pingText;
+
+    const formattedTime = fmtTime(state.remainingSec);
+    const ratio = Math.max(0.02, Math.min(1, state.remainingSec / 86400));
+    document.getElementById('timerVal').textContent = formattedTime;
+    document.getElementById('timerBar').style.transform = `scaleX(${ratio.toFixed(4)})`;
+    document.getElementById('mTimerVal').textContent = formattedTime;
+    document.getElementById('mTimerBar').style.transform = `scaleX(${ratio.toFixed(4)})`;
+
+    document.getElementById('hwidVal').textContent = active.hwid;
+    document.getElementById('mHwidVal').textContent = active.hwid;
+    document.getElementById('switchTimeVal').textContent = secText;
+
+    document.getElementById('sideCoreVal').textContent = active.core;
+    const poolStr = state.lang === 'ru' ? pluralProfilesRu(standbyCount) : pluralProfilesEn(standbyCount);
+    document.getElementById('sidePoolVal').textContent = poolStr;
+    document.getElementById('poolReadyCount').textContent = String(standbyCount);
+    document.getElementById('poolTotalSub').textContent = state.lang === 'ru'
+      ? 'Всего ' + pluralProfilesRu(state.profiles.length) + ' в базе'
+      : 'Total ' + pluralProfilesEn(state.profiles.length) + ' in vault';
+    document.getElementById('mPoolSub').textContent = 'SQLCipher · ' + poolStr;
+
+    // Status badges & security states
+    const topBadge = document.getElementById('topStatusBadge');
+    const topDot = document.getElementById('topStatusDot');
+    const topTxt = document.getElementById('topStatusText');
+    const mBadge = document.getElementById('mStatusBadge');
+    const mDot = document.getElementById('mStatusDot');
+    const mTxt = document.getElementById('mStatusText');
+    const routeDot = document.getElementById('routeDot');
+    const mRouteDot = document.getElementById('mRouteDot');
+    const ksValEl = document.getElementById('ksVal');
+    const ksSubEl = document.getElementById('ksSub');
+    const mKsVal = document.getElementById('mKsVal');
+    const mKsSub = document.getElementById('mKsSub');
+
+    if (state.killSwitchTripped) {
+      topBadge.classList.add('is-warn');
+      mBadge.classList.add('is-warn');
+      topDot.className = 'status-dot warn';
+      mDot.className = 'status-dot warn';
+      routeDot.className = 'status-dot warn';
+      mRouteDot.className = 'status-dot warn';
+      topTxt.textContent = t('statusTripped');
+      mTxt.textContent = t('mBlocked');
+      ksValEl.textContent = t('statKsBlocked');
+      ksSubEl.textContent = t('statDnsVal');
+      ksSubEl.className = 'mini-sub warn';
+      mKsVal.textContent = t('statKsBlocked');
+      mKsSub.className = 'mini-sub warn';
+    } else if (state.ks) {
+      topBadge.classList.remove('is-warn');
+      mBadge.classList.remove('is-warn');
+      topDot.className = 'status-dot ok';
+      mDot.className = 'status-dot ok';
+      routeDot.className = 'status-dot ok';
+      mRouteDot.className = 'status-dot ok';
+      topTxt.textContent = t('statusProtected');
+      mTxt.textContent = t('mProtected');
+      ksValEl.textContent = t('statKsOn');
+      ksSubEl.textContent = t('statKsSubOn');
+      ksSubEl.className = 'mini-sub ok';
+      mKsVal.textContent = t('statKsOn');
+      mKsSub.className = 'mini-sub ok';
+    } else {
+      topBadge.classList.remove('is-warn');
+      mBadge.classList.remove('is-warn');
+      topDot.className = 'status-dot warn';
+      mDot.className = 'status-dot warn';
+      routeDot.className = 'status-dot ok';
+      mRouteDot.className = 'status-dot ok';
+      topTxt.textContent = t('statusUnprotected');
+      mTxt.textContent = t('mProtected');
+      ksValEl.textContent = t('statKsOff');
+      ksSubEl.textContent = t('statKsSubOff');
+      ksSubEl.className = 'mini-sub warn';
+      mKsVal.textContent = t('statKsOff');
+      mKsSub.className = 'mini-sub warn';
+    }
+
+    const hwidSub = document.getElementById('hwidSub');
+    const mHwidSub = document.getElementById('mHwidSub');
+    hwidSub.textContent = state.hwidAuto ? t('statHwidSub') : t('statHwidManual');
+    hwidSub.className = state.hwidAuto ? 'mini-sub ok' : 'mini-sub';
+    mHwidSub.textContent = hwidSub.textContent;
+    mHwidSub.className = hwidSub.className;
+
+    const dnsSub = document.getElementById('dnsSub');
+    dnsSub.textContent = state.dnsFlush ? t('statDnsSub') : t('statDnsManual');
+    dnsSub.className = state.dnsFlush ? 'mini-sub ok' : 'mini-sub';
+
+    renderCharts();
+    renderTables();
+  }
+
+  function renderTables() {
+    const tbody = document.getElementById('profilesBody');
+    const mList = document.getElementById('mProfilesList');
+    tbody.innerHTML = '';
+    mList.innerHTML = '';
+
+    state.profiles.forEach((p, idx) => {
+      const isActive = idx === state.activeIndex;
+      const city = state.lang === 'ru' ? p.cityRu : p.cityEn;
+      const remain = state.lang === 'ru' ? p.remainRu : p.remainEn;
+      const pingText = p.ping + ' ' + t('pingUnit');
+
+      let stateClass = 'state-muted';
+      let dotClass = 'muted';
+      let stateText = t('stateReady');
+      if (isActive) {
+        stateClass = 'state-ok';
+        dotClass = 'ok';
+        stateText = t('stateActive');
+      } else if (p.status === 'warn') {
+        stateClass = 'state-warn';
+        dotClass = 'warn';
+        stateText = t('stateWarn');
+      }
+
+      const actionsHtml = isActive
+        ? `<button class="btn-secondary" onclick="exportProfile(${idx})">${t('btnExport')}${p.ext}</button>`
+        : `<button class="btn-secondary" onclick="activateIndex(${idx})">${t('btnConnect')}</button>
+           <button class="btn-secondary" onclick="exportProfile(${idx})">${p.ext}</button>`;
+
+      const tr = document.createElement('tr');
+      if (isActive) tr.className = 'is-active';
+      tr.innerHTML = `
+        <td>
+          <div class="node-cell-name">${city}</div>
+          <div class="node-cell-meta mono">${p.id} · ${p.ip}</div>
+        </td>
+        <td>${p.proto}</td>
+        <td class="mono">${pingText}</td>
+        <td class="mono">${remain}</td>
+        <td><span class="state-cell ${stateClass}"><span class="status-dot ${dotClass}"></span>${stateText}</span></td>
+        <td class="actions">${actionsHtml}</td>
+      `;
+      tbody.appendChild(tr);
+
+      const mCard = document.createElement('div');
+      mCard.className = 'm-profile-card' + (isActive ? ' is-active' : '');
+      mCard.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+          <div>
+            <div style="font-size:14px;font-weight:500;">${city}</div>
+            <div class="mono" style="font-size:11px;color:var(--muted);">${p.id} · ${p.proto} · ${pingText}</div>
+          </div>
+          <span class="state-cell ${stateClass}" style="font-size:11px;"><span class="status-dot ${dotClass}"></span>${stateText}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <span class="mono" style="font-size:11px;color:var(--muted);">${remain}</span>
+          <div class="actions">${actionsHtml}</div>
+        </div>
+      `;
+      mList.appendChild(mCard);
+    });
+  }
+
+  function switchTab(tab) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.m-page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.m-nav-btn').forEach(b => b.classList.remove('active'));
+
+    const targetPage = document.getElementById('page-' + tab);
+    const targetBtn = document.querySelector('.nav-btn[data-tab="' + tab + '"]');
+    const mPage = document.getElementById('m-page-' + tab);
+    const mBtn = document.querySelector('.m-nav-btn[data-tab="' + tab + '"]');
+    if (targetPage) targetPage.classList.add('active');
+    if (targetBtn) targetBtn.classList.add('active');
+    if (mPage) mPage.classList.add('active');
+    if (mBtn) mBtn.classList.add('active');
+  }
+
+  function showToast(msg) {
+    [document.getElementById('toast'), document.getElementById('mToast')].forEach(el => {
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+    });
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => {
+      document.getElementById('toast').classList.remove('show');
+      document.getElementById('mToast').classList.remove('show');
+    }, 2800);
+  }
+
+  function setStepState(activeStep) {
+    const strip = document.getElementById('stepStrip');
+    const mStrip = document.getElementById('mStepStrip');
+    const show = activeStep >= 0;
+    strip.classList.toggle('visible', show);
+    mStrip.classList.toggle('visible', show);
+    for (let i = 0; i < 4; i++) {
+      const el = document.getElementById('step' + i);
+      const mEl = document.getElementById('mStep' + i);
+      const cls = i < activeStep ? 'step-item done' : i === activeStep ? 'step-item active' : 'step-item';
+      el.className = cls;
+      mEl.className = cls;
+    }
+  }
+
+  function applyProfileSwitch(nextIdx, customToast) {
+    state.activeIndex = nextIdx;
+    const p = state.profiles[nextIdx];
+    state.remainingSec = p.remainSec;
+    state.rxSeries = state.rxSeries.map((_, i) => {
+      const factor = 0.6 + 0.4 * (i / 19);
+      return Number((p.rxBase * factor + Math.sin(i * 0.9) * 1.8).toFixed(1));
+    });
+    state.txSeries = state.txSeries.map((_, i) => {
+      const factor = 0.65 + 0.35 * (i / 19);
+      return Number((p.txBase * factor + Math.cos(i * 0.8) * 0.7).toFixed(1));
+    });
+    renderAll();
+    const city = state.lang === 'ru' ? p.cityRu : p.cityEn;
+    const sec = (state.lang === 'ru' ? p.switchSec : p.switchSecEn) + ' ' + t('secUnit');
+    const defaultMsg = state.lang === 'ru'
+      ? `Профиль ${p.id} (${city}) подключен за ${sec}`
+      : `Profile ${p.id} (${city}) connected in ${sec}`;
+    showToast(customToast || defaultMsg);
+  }
+
+  function rotateProfile() {
+    if (state.busy) return;
+    state.busy = true;
+    const btn = document.getElementById('rotateBtn');
+    const lbl = document.getElementById('rotateBtnLabel');
+    const mBtn = document.getElementById('mRotateBtn');
+    const mLbl = document.getElementById('mRotateLabel');
+    btn.disabled = true;
+    mBtn.disabled = true;
+    lbl.textContent = t('rotatingBtn');
+    mLbl.textContent = t('rotatingBtn');
+
+    let step = 0;
+    setStepState(0);
+    const timer = setInterval(() => {
+      step++;
+      if (step < 4) {
+        setStepState(step);
+      } else {
+        clearInterval(timer);
+        setStepState(4);
+        const nextIdx = (state.activeIndex + 1) % state.profiles.length;
+        applyProfileSwitch(nextIdx);
+        setTimeout(() => {
+          setStepState(-1);
+          lbl.textContent = t('rotateBtn');
+          mLbl.textContent = t('rotateBtn');
+          btn.disabled = false;
+          mBtn.disabled = false;
+          state.busy = false;
+        }, 550);
+      }
+    }, 380);
+  }
+
+  function triggerKillSwitchDemo() {
+    if (state.busy) return;
+    switchTab('main');
+    state.busy = true;
+    state.killSwitchTripped = true;
+    state.rxSeries = state.rxSeries.slice(1).concat([0]);
+    state.txSeries = state.txSeries.slice(1).concat([0]);
+
+    const btn = document.getElementById('rotateBtn');
+    const lbl = document.getElementById('rotateBtnLabel');
+    const mBtn = document.getElementById('mRotateBtn');
+    const mLbl = document.getElementById('mRotateLabel');
+    btn.disabled = true;
+    mBtn.disabled = true;
+    lbl.textContent = t('emergencyBtn');
+    mLbl.textContent = t('emergencyBtn');
+    setStepState(0);
+    renderAll();
+
+    setTimeout(() => {
+      if (state.killSwitchTripped) {
+        state.rxSeries = state.rxSeries.slice(1).concat([0]);
+        state.txSeries = state.txSeries.slice(1).concat([0]);
+        renderCharts();
+      }
+    }, 700);
+
+    setTimeout(() => setStepState(1), 1100);
+    setTimeout(() => setStepState(2), 1500);
+    setTimeout(() => setStepState(3), 1900);
+    setTimeout(() => {
+      state.killSwitchTripped = false;
+      setStepState(4);
+      const nextIdx = (state.activeIndex + 1) % state.profiles.length;
+      const np = state.profiles[nextIdx];
+      const city = state.lang === 'ru' ? np.cityRu : np.cityEn;
+      const msg = state.lang === 'ru'
+        ? `Kill Switch предотвратил утечку · подключен ${np.id} (${city})`
+        : `Kill Switch prevented leak · switched to ${np.id} (${city})`;
+      applyProfileSwitch(nextIdx, msg);
+      setTimeout(() => {
+        setStepState(-1);
+        lbl.textContent = t('rotateBtn');
+        mLbl.textContent = t('rotateBtn');
+        btn.disabled = false;
+        mBtn.disabled = false;
+        state.busy = false;
+      }, 550);
+    }, 2300);
+  }
+
+  function activateIndex(idx) {
+    applyProfileSwitch(idx);
+    switchTab('main');
+  }
+
+  function exportProfile(idx) {
+    const p = state.profiles[idx];
+    const filename = p.filePrefix + p.ext;
+    showToast(state.lang === 'ru' ? `Сохранен файл ${filename}` : `Exported ${filename}`);
+  }
+
+  function queueReplenish() {
+    if (state.profiles.length < 6) {
+      const idNum = state.nextId++;
+      state.profiles.push({
+        id: '#' + idNum,
+        cityRu: idNum % 2 === 0 ? 'Цюрих, CH' : 'Стокгольм, SE',
+        cityEn: idNum % 2 === 0 ? 'Zurich, CH' : 'Stockholm, SE',
+        ip: idNum % 2 === 0 ? '178.209.51.84' : '193.138.218.74',
+        ping: idNum % 2 === 0 ? 46 : 39,
+        proto: 'Xray-core (VLESS)', shortProto: 'VLESS · Xray-core',
+        core: 'Xray-core', hwid: idNum % 2 === 0 ? '9D4E-118A' : '4F8B-630C',
+        switchSec: '4,0', switchSecEn: '4.0',
+        remainSec: 24 * 3600, remainRu: '24 ч 00 мин', remainEn: '24h 00m',
+        status: 'ready', ext: '.conf', filePrefix: (idNum % 2 === 0 ? 'zurich_' : 'stockholm_') + idNum,
+        rxBase: 50.2, txBase: 15.1
+      });
+      renderAll();
+    }
+    showToast(state.lang === 'ru'
+      ? 'Задача генерации отправлена в очередь Asynq'
+      : 'Generation task queued in Asynq');
+  }
+
+  function syncSwitchUI(id, val) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.toggle('on', val);
+    el.setAttribute('aria-checked', String(val));
+  }
+
+  function toggleSecuritySwitch(key, btn) {
+    const isOn = !btn.classList.contains('on');
+    if (key === 'ks') {
+      state.ks = isOn;
+      syncSwitchUI('swKillSwitch', isOn);
+      syncSwitchUI('mSwKs', isOn);
+    }
+    if (key === 'hwid') {
+      state.hwidAuto = isOn;
+      syncSwitchUI('swHwid', isOn);
+      syncSwitchUI('mSwHwid', isOn);
+    }
+    if (key === 'dns') {
+      state.dnsFlush = isOn;
+      syncSwitchUI('swDns', isOn);
+      syncSwitchUI('mSwDns', isOn);
+    }
+    if (key === 'notify') {
+      state.notify5m = isOn;
+      syncSwitchUI('swNotify', isOn);
+    }
+    renderAll();
+  }
+
+  function setTheme(dark) {
+    state.dark = dark;
+    document.body.classList.toggle('dark', dark);
+    ['themeLightBtn', 'mThemeLightBtn'].forEach(id => document.getElementById(id).classList.toggle('active', !dark));
+    ['themeDarkBtn', 'mThemeDarkBtn'].forEach(id => document.getElementById(id).classList.toggle('active', dark));
+  }
+
+  function setLang(lang) {
+    state.lang = lang;
+    document.documentElement.lang = lang;
+    ['langRuBtn', 'mLangRuBtn'].forEach(id => document.getElementById(id).classList.toggle('active', lang === 'ru'));
+    ['langEnBtn', 'mLangEnBtn'].forEach(id => document.getElementById(id).classList.toggle('active', lang === 'en'));
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const key = el.getAttribute('data-i18n');
+      if (dict[lang][key]) el.textContent = dict[lang][key];
+    });
+    renderAll();
+  }
+
+  function setView(view) {
+    state.view = view;
+    const isAndroid = view === 'android';
+    document.body.classList.toggle('is-android', isAndroid);
+    document.body.classList.toggle('force-desktop', !isAndroid);
+    document.getElementById('viewDesktopBtn').classList.toggle('active', !isAndroid);
+    document.getElementById('viewAndroidBtn').classList.toggle('active', isAndroid);
+  }
+
+  function updateAutopilotBtn() {
+    const btn = document.getElementById('autopilotBtn');
+    const lbl = document.getElementById('autopilotBtnLabel');
+    if (!btn || !lbl) return;
+    btn.classList.toggle('active', state.autopilot);
+    lbl.textContent = state.autopilot ? t('autoStopBtn') : t('autoBtn');
+  }
+
+  function stopAutopilot(completed = false) {
+    state.autopilotTimers.forEach(id => clearTimeout(id));
+    state.autopilotTimers = [];
+    state.autopilot = false;
+    updateAutopilotBtn();
+    showToast(completed ? t('autoDone') : t('autoCancelled'));
+  }
+
+  function startAutopilot() {
+    if (state.autopilot) return;
+    state.autopilot = true;
+    updateAutopilotBtn();
+    const sched = (ms, fn) => {
+      const id = setTimeout(() => {
+        if (state.autopilot) fn();
+      }, ms);
+      state.autopilotTimers.push(id);
+    };
+
+    setView('desktop');
+    switchTab('main');
+    setTheme(false);
+    showToast(t('autoStart'));
+
+    sched(1000, () => rotateProfile());
+    sched(4000, () => triggerKillSwitchDemo());
+    sched(7600, () => {
+      switchTab('profiles');
+      queueReplenish();
+    });
+    sched(9800, () => {
+      switchTab('settings');
+      setTheme(true);
+    });
+    sched(11200, () => switchTab('main'));
+    sched(13200, () => setView('android'));
+    sched(15600, () => {
+      setView('desktop');
+      setTheme(false);
+      stopAutopilot(true);
+    });
+  }
+
+  function toggleAutopilot() {
+    if (state.autopilot) {
+      stopAutopilot(false);
+    } else {
+      startAutopilot();
+    }
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.altKey && (e.code === 'KeyR' || e.key.toLowerCase() === 'r' || e.key.toLowerCase() === 'к')) {
+      e.preventDefault();
+      rotateProfile();
+    }
+    if (e.altKey && (e.code === 'KeyK' || e.key.toLowerCase() === 'k' || e.key.toLowerCase() === 'л')) {
+      e.preventDefault();
+      triggerKillSwitchDemo();
+    }
+    if (e.altKey && (e.code === 'KeyD' || e.key.toLowerCase() === 'd' || e.key.toLowerCase() === 'в')) {
+      e.preventDefault();
+      toggleAutopilot();
+    }
+  });
+
+  const params = new URLSearchParams(window.location.search);
+  const startTab = params.get('tab');
+  if (startTab && ['main', 'profiles', 'settings'].includes(startTab)) switchTab(startTab);
+  if (params.get('theme') === 'dark') setTheme(true);
+  if (params.get('view') === 'android') setView('android');
+  if (params.get('embed') === '1') document.body.classList.add('embed');
+  if (params.get('swiss') === '1') document.body.classList.add('swiss');
+  if (params.get('lang') === 'en') {
+    setLang('en');
+  } else {
+    renderAll();
+  }
+
+  if (params.get('toast') === '1') {
+    const p = state.profiles[state.activeIndex];
+    const city = state.lang === 'ru' ? p.cityRu : p.cityEn;
+    const sec = (state.lang === 'ru' ? p.switchSec : p.switchSecEn) + ' ' + t('secUnit');
+    const toastEl = document.getElementById('toast');
+    toastEl.textContent = state.lang === 'ru'
+      ? `Профиль ${p.id} (${city}) подключен за ${sec}`
+      : `Profile ${p.id} (${city}) connected in ${sec}`;
+    toastEl.classList.add('show');
+  }
+
+  if (params.get('static') !== '1') {
+    let tickStep = 0;
+    setInterval(() => {
+      tickStep++;
+      if (state.remainingSec > 0) state.remainingSec -= 1;
+      const tFormatted = fmtTime(state.remainingSec);
+      const ratio = Math.max(0.02, Math.min(1, state.remainingSec / 86400));
+      document.getElementById('timerVal').textContent = tFormatted;
+      document.getElementById('mTimerVal').textContent = tFormatted;
+      document.getElementById('timerBar').style.transform = `scaleX(${ratio.toFixed(4)})`;
+      document.getElementById('mTimerBar').style.transform = `scaleX(${ratio.toFixed(4)})`;
+
+      if (!state.killSwitchTripped) {
+        const active = state.profiles[state.activeIndex];
+        const nextRx = Math.max(8, Math.min(58, active.rxBase + Math.sin(tickStep * 0.65) * 2.4 + Math.cos(tickStep * 0.3) * 1.1));
+        const nextTx = Math.max(4, Math.min(26, active.txBase + Math.cos(tickStep * 0.55) * 1.1));
+        state.rxSeries = state.rxSeries.slice(1).concat([Number(nextRx.toFixed(1))]);
+        state.txSeries = state.txSeries.slice(1).concat([Number(nextTx.toFixed(1))]);
+        state.sessionGb += nextRx / 8000;
+        renderCharts();
+      }
+    }, 1000);
+  }
+</script>
+</body>
+</html>
